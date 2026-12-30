@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>FB AI</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #ffffff; color: #0b192c; overflow: hidden;
+    }
+    .app { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; background: #ffffff; }
+    .bg-wrap {
+      position: fixed; inset: 56px 0 84px 0; pointer-events: none; z-index: 0;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .bg-img { width: 100%; height: 100%; object-fit: contain; opacity: 0.94; display: none; }
+    .bg-img.show { display: block; }
+    .bg-svg { position: absolute; right: 12px; bottom: 8px; width: min(70vw, 340px); height: auto; opacity: 0.16; }
+    .bg-svg.hide { display: none; }
+
+    .topbar {
+      position: relative; z-index: 2; height: 56px; display: flex; align-items: center;
+      justify-content: space-between; gap: 6px; padding: 0 10px;
+      background: rgba(255,255,255,0.94); border-bottom: 1px solid rgba(24, 119, 242, 0.2);
+    }
+    .left, .controls { display: flex; align-items: center; gap: 6px; }
+    .controls { overflow-x: auto; scrollbar-width: none; }
+    .controls::-webkit-scrollbar { display: none; }
+    .badge {
+      width: 28px; height: 28px; border-radius: 8px; background: #1877f2; color: #fff;
+      font-weight: 900; display: inline-grid; place-items: center; font-size: 18px; flex: 0 0 auto;
+    }
+    .acc-chip {
+      font-size: 12px; color: #0b192c; background: #f0f5ff;
+      border: 1px solid rgba(24, 119, 242, 0.22); border-radius: 999px;
+      padding: 4px 9px; white-space: nowrap; font-weight: 600;
+    }
+    .btn {
+      border: 1px solid rgba(24, 119, 242, 0.25); background: #f0f5ff; color: #1877f2;
+      border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn.primary { background: #1877f2; color: #fff; border-color: #1877f2; }
+    .btn.muted { background: #eef2f6; color: #55657a; border-color: #dce3ec; }
+    .btn.danger { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+
+    .drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 10; display: none; }
+    .drawer-bg.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; left: 0; bottom: 0; width: 296px; max-width: 88vw;
+      background: #fff; z-index: 11; padding: 12px; display: none; flex-direction: column; gap: 10px;
+      border-right: 1px solid rgba(24, 119, 242, 0.2);
+    }
+    .drawer.open { display: flex; }
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #55657a; font-weight: 700; }
+    .acc-list, .chat-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+    .acc-list { max-height: 140px; }
+    .chat-list { flex: 1; }
+    .row-card {
+      display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+      border-radius: 10px; background: #f2f6fc; font-size: 13px; cursor: pointer;
+    }
+    .row-card.active { background: #dceaff; font-weight: 700; }
+    .row-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mini-del { border: 0; background: transparent; color: #55657a; font-size: 13px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+    .mini-del:hover { background: rgba(0,0,0,0.08); color: #b91c1c; }
+
+    .chat {
+      position: relative; z-index: 1; flex: 1; overflow-y: auto; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px; max-width: 760px; width: 100%; margin: 0 auto;
+    }
+    .msg { display: flex; }
+    .msg.user { justify-content: flex-end; }
+    .msg.bot { justify-content: flex-start; }
+    .bubble {
+      max-width: 85%; padding: 10px 14px; border-radius: 18px;
+      font-size: 15px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+    }
+    .msg.user .bubble { background: #1877f2; color: #fff; }
+    .msg.bot .bubble { background: rgba(255,255,255,0.92); border: 1px solid rgba(24, 119, 242, 0.22); }
+    .msg-photo { display: block; max-width: 240px; max-height: 220px; border-radius: 12px; margin-bottom: 6px; object-fit: cover; }
+    .verify-bar { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+    .tag { padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+    .tag.ok { background: #e6f6ec; color: #166534; }
+    .tag.warn { background: #fef3c7; color: #92400e; }
+
+    .footer { position: relative; z-index: 2; padding: 8px 12px 12px; background: rgba(255,255,255,0.96); border-top: 1px solid rgba(24, 119, 242, 0.2); }
+    .draft-row { max-width: 760px; margin: 0 auto 6px; display: none; align-items: center; gap: 8px; font-size: 12px; color: #4b607a; }
+    .draft-row.show { display: flex; }
+    .draft-thumb { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(24, 119, 242, 0.25); }
+    .form { max-width: 760px; margin: 0 auto; display: flex; gap: 6px; align-items: center; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(24, 119, 242, 0.25);
+      background: #f0f5ff; color: #1877f2; font-size: 16px; cursor: pointer; display: grid; place-items: center; flex: 0 0 auto;
+    }
+    .input {
+      flex: 1; border: 1px solid rgba(24, 119, 242, 0.3); border-radius: 22px;
+      padding: 10px 14px; font-size: 15px; outline: none; background: #fff; color: #0b192c;
+    }
+    .send { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #1877f2; color: #fff; font-size: 18px; font-weight: 700; cursor: pointer; flex: 0 0 auto; }
+
+    .modal-bg { position: fixed; inset: 0; background: rgba(11,25,44,0.45); z-index: 20; display: none; align-items: center; justify-content: center; padding: 14px; }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 420px; background: #fff; border-radius: 18px; padding: 16px;
+      border: 1px solid rgba(24, 119, 242, 0.25); display: flex; flex-direction: column; gap: 12px; max-height: 90vh; overflow-y: auto;
+    }
+    .modal h2 { margin: 0; font-size: 18px; }
+    .tabs { display: flex; gap: 6px; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #334155; }
+    .field input, .field select {
+      border: 1px solid rgba(24, 119, 242, 0.3); border-radius: 12px;
+      padding: 9px 12px; font-size: 14px; outline: none; background: #fff; color: #0b192c;
+    }
+    .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    .hint { font-size: 12px; color: #b91c1c; min-height: 16px; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; padding: 6px 0; }
+  </style>
+</head>
+<body>
+  <div id="drawerBg" class="drawer-bg"></div>
+  <aside id="drawer" class="drawer">
+    <div class="section-title">Аккаунты</div>
+    <div id="accList" class="acc-list"></div>
+    <button id="openAuthBtn" class="btn" type="button">+ Регистрация / Вход</button>
+    <div class="section-title">Чаты аккаунта</div>
+    <button id="newChatBtn" class="btn primary" type="button">+ Новый чат</button>
+    <div id="chatList" class="chat-list"></div>
+  </aside>
+
+  <div class="app">
+    <div class="bg-wrap" aria-hidden="true">
+      <svg id="bgSvg" class="bg-svg" viewBox="0 0 320 400">
+        <path d="M40 400 C55 320, 105 285, 165 285 C230 285, 280 320, 295 400 Z" fill="#1877f2" />
+        <path d="M145 290 L145 180 L95 180 L95 135 L145 135 L145 98 C145 55, 178 28, 228 28 L252 34 L238 82 C220 77, 198 80, 198 106 L198 135 L246 135 L238 180 L198 180 L198 290 Z" fill="#0d47a1" />
+        <g stroke="#08111e" stroke-width="7" stroke-linecap="round" fill="none">
+          <path id="eyeL" d="M126 150 L154 162" />
+          <path id="eyeR" d="M188 158 L216 146" />
+          <path id="mouth" d="M148 212 Q170 224 192 210" />
+        </g>
+      </svg>
+      <img id="bgImg" class="bg-img" alt="" />
+    </div>
+
+    <header class="topbar">
+      <div class="left">
+        <button id="menuBtn" class="btn" type="button">☰</button>
+        <span class="badge">f</span>
+        <strong>FB AI</strong>
+        <span id="accChip" class="acc-chip">Help</span>
+      </div>
+      <div class="controls">
+        <button id="accSettingsBtn" class="btn" type="button">Аккаунт</button>
+        <button id="aiSettingsBtn" class="btn" type="button">AI</button>
+        <button id="pngBtn" class="btn" type="button">Фон PNG</button>
+        <input id="pngInput" type="file" accept="image/png,image/*" multiple style="display:none" />
+        <button id="resetPng" class="btn muted" type="button">Сброс</button>
+        <span id="moodLabel" class="btn muted">Умный вид</span>
+      </div>
+    </header>
+
+    <main id="chat" class="chat"></main>
+
+    <footer class="footer">
+      <div id="draftRow" class="draft-row">
+        <img id="draftThumb" class="draft-thumb" alt="" />
+        <span id="draftName"></span>
+        <button id="clearDraft" class="btn muted" type="button">Убрать</button>
+      </div>
+      <form id="form" class="form">
+        <label class="icon-btn" title="Прикрепить фото">📎<input id="photoInput" type="file" accept="image/*" hidden /></label>
+        <button id="checkBtn" class="icon-btn" type="button" title="Открыть поиск в Google">🔍</button>
+        <input id="input" class="input" type="text" placeholder="Спроси FB AI или продолжай диалог..." autocomplete="off" />
+        <button class="send" type="submit">↑</button>
+      </form>
+    </footer>
+  </div>
+
+  <!-- Регистрация / Вход -->
+  <div id="authModal" class="modal-bg">
+    <div class="modal">
+      <h2>FB AI — Аккаунт</h2>
+      <div class="tabs">
+        <button id="tabRegister" class="btn primary" type="button">Регистрация</button>
+        <button id="tabLogin" class="btn muted" type="button">Вход</button>
+      </div>
+      <form id="registerForm" style="display:flex;flex-direction:column;gap:10px;">
+        <label class="field">Имя<input id="regName" type="text" placeholder="Help" required /></label>
+        <label class="field">Логин (@username)<input id="regHandle" type="text" placeholder="help_fb" required /></label>
+        <label class="field">PIN / пароль<input id="regPin" type="password" placeholder="Минимум 4 символа" required /></label>
+        <div id="regErr" class="hint"></div>
+        <div class="modal-actions">
+          <button id="closeAuth" class="btn muted" type="button">Закрыть</button>
+          <button class="btn primary" type="submit">Создать аккаунт</button>
+        </div>
+      </form>
+      <form id="loginForm" style="display:none;flex-direction:column;gap:10px;">
+        <label class="field">Логин или имя<input id="loginHandle" type="text" placeholder="help_fb" required /></label>
+        <label class="field">PIN / пароль<input id="loginPin" type="password" placeholder="Твой PIN" required /></label>
+        <div id="loginErr" class="hint"></div>
+        <div class="modal-actions">
+          <button id="closeAuth2" class="btn muted" type="button">Закрыть</button>
+          <button class="btn primary" type="submit">Войти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Настройки аккаунта -->
+  <div id="accModal" class="modal-bg">
+    <div class="modal">
+      <h2>Настройки аккаунта</h2>
+      <label class="field">Имя<input id="editAccName" type="text" /></label>
+      <label class="field">Логин<input id="editAccHandle" type="text" /></label>
+      <label class="field">Новый PIN<input id="editAccPin" type="password" placeholder="Оставь пустым, если не меняешь" /></label>
+      <div id="accErr" class="hint"></div>
+      <div class="modal-actions">
+        <button id="deleteAccBtn" class="btn danger" type="button">Удалить аккаунт</button>
+        <button id="closeAccModal" class="btn muted" type="button">Отмена</button>
+        <button id="saveAccBtn" class="btn primary" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Настройки AI -->
+  <div id="aiModal" class="modal-bg">
+    <div class="modal">
+      <h2>Настройки FB AI</h2>
+      <label class="field">Стиль ответов
+        <select id="aiStyle">
+          <option value="smart">Умный (диалог + поиск)</option>
+          <option value="short">Короткий</option>
+          <option value="meme">Мемный (6.7 / вайб)</option>
+        </select>
+      </label>
+      <label class="switch-row"><span>Авто-поиск в Wikipedia / DuckDuckGo</span><input id="aiSearch" type="checkbox" checked /></label>
+      <label class="switch-row"><span>Озвучка ответов (голос)</span><input id="aiVoice" type="checkbox" checked /></label>
+      <label class="switch-row"><span>Показывать бейдж и ссылку проверки</span><input id="aiVerify" type="checkbox" checked /></label>
+      <label class="switch-row"><span>Показывать SVG-фон, если нет PNG</span><input id="aiFallbackSvg" type="checkbox" checked /></label>
+      <div class="modal-actions">
+        <button id="closeAiModal" class="btn muted" type="button">Закрыть</button>
+        <button id="saveAiBtn" class="btn primary" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "fb_ai_store_v4";
+    const BG_KEY = "fb_ai_png_bg_v4";
+    const bases = ["1000000443", "1000000444", "1000000445", "1000000446", "1000000447", "1000000448"];
+    const FACES = {
+      smart:  { base: "1000000443", label: "Умный вид", l: "M126 150 L154 162",         r: "M188 158 L216 146",         m: "M148 212 Q170 224 192 210" },
+      happy:  { base: "1000000444", label: "Весёлый",   l: "M126 160 Q140 140 154 160", r: "M188 160 Q202 140 216 160", m: "M144 208 Q170 238 196 208" },
+      scared: { base: "1000000445", label: "Скепсис",   l: "M126 160 L154 146",         r: "M188 146 L216 160",         m: "M154 220 Q170 202 186 220" },
+      sad:    { base: "1000000446", label: "Грустный",  l: "M126 146 L154 160",         r: "M188 160 L216 146",         m: "M148 224 Q170 206 192 224" },
+      think:  { base: "1000000447", label: "Думаю",     l: "M126 152 L154 152",         r: "M188 144 L216 158",         m: "M156 216 Q170 214 184 218" },
+      smile:  { base: "1000000448", label: "Улыбка",    l: "M126 154 Q140 144 154 154", r: "M188 154 Q202 144 216 154", m: "M146 210 Q170 230 194 210" }
+    };
+
+    const el = (id) => document.getElementById(id);
+    const memoryBg = {};
+    const sharedBg = loadBgMap();
+    let pendingPhoto = null;
+    let busy = false;
+
+    function loadBgMap() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(BG_KEY) || "{}");
+        return (raw && typeof raw === "object") ? raw : {};
+      } catch (_) { return {}; }
+    }
+
+    function saveBgMap() {
+      try {
+        localStorage.setItem(BG_KEY, JSON.stringify(sharedBg));
+        return true;
+      } catch (_) { return false; }
+    }
+
+    function uid(p) { return p + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6); }
+    function makeChat(title = "Новый чат", emotion = "smart") {
+      return { id: uid("c"), title, emotion, lastTopic: null, rudeStreak: 0, messages: [{ who: "bot", text: "Привет, я FB AI. Задай вопрос — поищу ответ и продолжим диалог.", verified: true, query: "Facebook" }] };
+    }
+    function makeAccount(name, handle, pin = "1234") {
+      const c = makeChat("Основной чат", "smart");
+      return { id: uid("a"), name, handle: handle.toLowerCase(), pin, activeChatId: c.id, chats: [c] };
+    }
+    function defaultStore() {
+      const help = makeAccount("Help", "help_fb", "1234");
+      return { registered: true, activeAccountId: help.id, ai: { style: "smart", search: true, voice: true, verify: true, fallbackSvg: true }, accounts: [help] };
+    }
+    function loadStore() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (raw && Array.isArray(raw.accounts) && raw.accounts.length) {
+          return { ...defaultStore(), ...raw, ai: { ...defaultStore().ai, ...(raw.ai || {}) } };
+        }
+      } catch (_) {}
+      return defaultStore();
+    }
+    let store = loadStore();
+
+    function saveStore() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {
+        const slim = {
+          ...store,
+          accounts: store.accounts.map(a => ({
+            ...a,
+            chats: a.chats.map(c => ({
+              ...c,
+              messages: c.messages.map(m => ({ who: m.who, text: m.text, query: m.query, verified: m.verified, photoName: m.photoName }))
+            }))
+          }))
+        };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(slim)); } catch (_) {}
+      }
+    }
+    function activeAccount() { return store.accounts.find(a => a.id === store.activeAccountId) || store.accounts[0]; }
+    function activeChat() { const acc = activeAccount(); return acc.chats.find(c => c.id === acc.activeChatId) || acc.chats[0]; }
+
+    function getBgForEmotion(key) {
+      const f = FACES[key] || FACES.smart;
+      const pool = Object.keys(memoryBg).length ? memoryBg : sharedBg;
+      if (pool[f.base]) return pool[f.base];
+      for (const b of bases) {
+        if (pool[b]) return pool[b];
+      }
+      const keys = Object.keys(pool);
+      return keys.length ? pool[keys[0]] : "";
+    }
+
+    function applyEmotion(key, statusNote = "") {
+      const f = FACES[key] || FACES.smart;
+      activeChat().emotion = key;
+      el("eyeL").setAttribute("d", f.l);
+      el("eyeR").setAttribute("d", f.r);
+      el("mouth").setAttribute("d", f.m);
+      const pool = Object.keys(memoryBg).length ? memoryBg : sharedBg;
+      const keys = Object.keys(pool);
+      const chosen = getBgForEmotion(key);
+      if (chosen) {
+        el("bgImg").src = chosen;
+        el("bgImg").classList.add("show");
+        el("bgSvg").classList.add("hide");
+        el("moodLabel").textContent = statusNote || `${f.label} (${keys.length}/6)`;
+      } else {
+        el("bgImg").classList.remove("show");
+        el("bgImg").removeAttribute("src");
+        el("bgSvg").classList.toggle("hide", !store.ai.fallbackSvg);
+        el("moodLabel").textContent = statusNote || f.label;
+      }
+    }
+
+    el("pngBtn").onclick = () => {
+      el("pngInput").value = "";
+      el("pngInput").click();
+    };
+
+    function compressForStorage(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const raw = String(reader.result || "");
+          const img = new Image();
+          img.onload = () => {
+            const maxSide = 480;
+            const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            try {
+              const out = canvas.toDataURL("image/jpeg", 0.72);
+              resolve(out.length < 450000 ? out : "");
+            } catch (_) { resolve(""); }
+          };
+          img.onerror = () => resolve("");
+          img.src = raw;
+        };
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(file);
+      });
+    }
+
+    el("pngInput").onchange = async () => {
+      const files = Array.from(el("pngInput").files || []);
+      if (!files.length) return;
+      const existingKeys = Object.keys(memoryBg).length ? Object.keys(memoryBg) : Object.keys(sharedBg);
+      let savedAny = false;
+
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const match = f.name.match(/100000044[3-8]/);
+        const key = match ? match[0] : bases[(existingKeys.length + i) % bases.length];
+        try {
+          if (memoryBg[key] && memoryBg[key].startsWith("blob:")) URL.revokeObjectURL(memoryBg[key]);
+        } catch (_) {}
+        memoryBg[key] = URL.createObjectURL(f);
+
+        const compact = await compressForStorage(f);
+        if (compact) {
+          sharedBg[key] = compact;
+          savedAny = true;
+        }
+      }
+
+      const persisted = savedAny && saveBgMap();
+      applyEmotion(activeChat().emotion || "smart", persisted ? "PNG сохранён" : "PNG в сессии");
+    };
+
+    el("resetPng").onclick = () => {
+      Object.keys(memoryBg).forEach(k => {
+        try { if (memoryBg[k].startsWith("blob:")) URL.revokeObjectURL(memoryBg[k]); } catch (_) {}
+        delete memoryBg[k];
+      });
+      Object.keys(sharedBg).forEach(k => delete sharedBg[k]);
+      try { localStorage.removeItem(BG_KEY); } catch (_) {}
+      applyEmotion(activeChat().emotion || "smart");
+    };
+
+    function renderDrawer() {
+      const acc = activeAccount();
+      el("accChip").textContent = acc.name;
+      el("accList").innerHTML = "";
+      store.accounts.forEach(a => {
+        const row = document.createElement("div");
+        row.className = "row-card" + (a.id === acc.id ? " active" : "");
+        const span = document.createElement("span");
+        span.className = "row-name"; span.textContent = `${a.name} (@${a.handle})`;
+        span.onclick = () => { store.activeAccountId = a.id; saveStore(); renderDrawer(); renderMessages(); };
+        row.appendChild(span); el("accList").appendChild(row);
+      });
+      el("chatList").innerHTML = "";
+      acc.chats.forEach(c => {
+        const row = document.createElement("div");
+        row.className = "row-card" + (c.id === acc.activeChatId ? " active" : "");
+        const title = document.createElement("span");
+        title.className = "row-name"; title.textContent = c.title;
+        title.onclick = () => { acc.activeChatId = c.id; saveStore(); renderDrawer(); renderMessages(); closeDrawer(); };
+        const del = document.createElement("button");
+        del.className = "mini-del"; del.type = "button"; del.textContent = "✕";
+        del.onclick = (e) => {
+          e.stopPropagation();
+          acc.chats = acc.chats.filter(x => x.id !== c.id);
+          if (!acc.chats.length) { const fresh = makeChat("Новый чат", "smart"); acc.chats.push(fresh); acc.activeChatId = fresh.id; }
+          else if (acc.activeChatId === c.id) acc.activeChatId = acc.chats[0].id;
+          saveStore(); renderDrawer(); renderMessages();
+        };
+        row.append(title, del); el("chatList").appendChild(row);
+      });
+    }
+
+    function renderMessages() {
+      const cur = activeChat();
+      const chatEl = el("chat");
+      chatEl.innerHTML = "";
+      cur.messages.forEach(m => {
+        const row = document.createElement("div"); row.className = "msg " + m.who;
+        const b = document.createElement("div"); b.className = "bubble";
+        if (m.photo) { const img = document.createElement("img"); img.src = m.photo; img.className = "msg-photo"; img.alt = m.photoName || "фото"; b.appendChild(img); }
+        else if (m.photoName) { const note = document.createElement("div"); note.textContent = `[Фото: ${m.photoName}]`; note.style.cssText = "opacity:.8;margin-bottom:4px;"; b.appendChild(note); }
+        const txt = document.createElement("div"); txt.textContent = m.text; b.appendChild(txt);
+        if (m.who === "bot" && store.ai.verify && m.query) {
+          const bar = document.createElement("div"); bar.className = "verify-bar";
+          const tag = document.createElement("span"); tag.className = "tag " + (m.verified ? "ok" : "warn");
+          tag.textContent = m.verified ? "Найдено / факт" : "Нужна проверка";
+          const link = document.createElement("a"); link.className = "btn"; link.target = "_blank"; link.rel = "noopener";
+          link.href = "https://www.google.com/search?q=" + encodeURIComponent(m.query); link.textContent = "Google";
+          bar.append(tag, link); b.appendChild(bar);
+        }
+        row.appendChild(b); chatEl.appendChild(row);
+      });
+      chatEl.scrollTop = chatEl.scrollHeight;
+      applyEmotion(cur.emotion || "smart");
+    }
+
+    function openDrawer() { el("drawer").classList.add("open"); el("drawerBg").classList.add("open"); }
+    function closeDrawer() { el("drawer").classList.remove("open"); el("drawerBg").classList.remove("open"); }
+    el("menuBtn").onclick = openDrawer; el("drawerBg").onclick = closeDrawer;
+
+    function setAuthTab(mode) {
+      const reg = mode === "reg";
+      el("registerForm").style.display = reg ? "flex" : "none"; el("loginForm").style.display = reg ? "none" : "flex";
+      el("tabRegister").className = "btn " + (reg ? "primary" : "muted"); el("tabLogin").className = "btn " + (!reg ? "primary" : "muted");
+      el("regErr").textContent = ""; el("loginErr").textContent = "";
+    }
+    el("openAuthBtn").onclick = () => { closeDrawer(); setAuthTab("reg"); el("authModal").classList.add("open"); };
+    el("tabRegister").onclick = () => setAuthTab("reg"); el("tabLogin").onclick = () => setAuthTab("login");
+    el("closeAuth").onclick = () => el("authModal").classList.remove("open"); el("closeAuth2").onclick = () => el("authModal").classList.remove("open");
+
+    el("registerForm").onsubmit = (e) => {
+      e.preventDefault();
+      const name = el("regName").value.trim(), handle = el("regHandle").value.trim().replace(/^@/, "").toLowerCase(), pin = el("regPin").value.trim();
+      if (!name || !handle || pin.length < 4) { el("regErr").textContent = "Заполни имя, логин и PIN от 4 символов."; return; }
+      if (store.accounts.some(a => a.handle === handle)) { el("regErr").textContent = "Логин занят — войди в него."; return; }
+      const acc = makeAccount(name, handle, pin); store.accounts.push(acc); store.activeAccountId = acc.id; saveStore();
+      el("authModal").classList.remove("open"); renderDrawer(); renderMessages();
+    };
+    el("loginForm").onsubmit = (e) => {
+      e.preventDefault();
+      const h = el("loginHandle").value.trim().replace(/^@/, "").toLowerCase(), pin = el("loginPin").value.trim();
+      const found = store.accounts.find(a => a.handle === h || a.name.toLowerCase() === h);
+      if (!found || found.pin !== pin) { el("loginErr").textContent = "Неверный логин или PIN."; return; }
+      store.activeAccountId = found.id; saveStore(); el("authModal").classList.remove("open"); renderDrawer(); renderMessages();
+    };
+
+    el("accSettingsBtn").onclick = () => {
+      const acc = activeAccount();
+      el("editAccName").value = acc.name; el("editAccHandle").value = acc.handle; el("editAccPin").value = ""; el("accErr").textContent = "";
+      el("accModal").classList.add("open");
+    };
+    el("closeAccModal").onclick = () => el("accModal").classList.remove("open");
+    el("saveAccBtn").onclick = () => {
+      const acc = activeAccount(), name = el("editAccName").value.trim(), handle = el("editAccHandle").value.trim().replace(/^@/, "").toLowerCase(), pin = el("editAccPin").value.trim();
+      if (!name || !handle) { el("accErr").textContent = "Имя и логин обязательны."; return; }
+      if (store.accounts.some(a => a.id !== acc.id && a.handle === handle)) { el("accErr").textContent = "Логин занят."; return; }
+      acc.name = name; acc.handle = handle;
+      if (pin) { if (pin.length < 4) { el("accErr").textContent = "PIN от 4 символов."; return; } acc.pin = pin; }
+      saveStore(); el("accModal").classList.remove("open"); renderDrawer(); renderMessages();
+    };
+    el("deleteAccBtn").onclick = () => {
+      const acc = activeAccount();
+      if (store.accounts.length <= 1) { el("accErr").textContent = "Нельзя удалить единственный аккаунт."; return; }
+      store.accounts = store.accounts.filter(a => a.id !== acc.id);
+      store.activeAccountId = store.accounts[0].id; saveStore(); el("accModal").classList.remove("open"); renderDrawer(); renderMessages();
+    };
+
+    el("aiSettingsBtn").onclick = () => {
+      el("aiStyle").value = store.ai.style; el("aiSearch").checked = !!store.ai.search;
+      el("aiVoice").checked = !!store.ai.voice; el("aiVerify").checked = !!store.ai.verify; el("aiFallbackSvg").checked = !!store.ai.fallbackSvg;
+      el("aiModal").classList.add("open");
+    };
+    el("closeAiModal").onclick = () => el("aiModal").classList.remove("open");
+    el("saveAiBtn").onclick = () => {
+      store.ai = { style: el("aiStyle").value, search: el("aiSearch").checked, voice: el("aiVoice").checked, verify: el("aiVerify").checked, fallbackSvg: el("aiFallbackSvg").checked };
+      if (!store.ai.voice && "speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (_) {} }
+      saveStore(); el("aiModal").classList.remove("open"); renderMessages();
+    };
+
+    el("newChatBtn").onclick = () => {
+      const acc = activeAccount(), c = makeChat("Новый чат", activeChat().emotion || "smart");
+      acc.chats.unshift(c); acc.activeChatId = c.id; saveStore(); renderDrawer(); renderMessages(); closeDrawer();
+    };
+
+    function readPhotoFile(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || ""), img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, 720 / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            let out = dataUrl; try { out = canvas.toDataURL("image/jpeg", 0.78); } catch (_) {}
+            resolve({ name: file.name || "photo.jpg", sizeKb: Math.max(1, Math.round(file.size / 1024)), w: img.width, h: img.height, dataUrl: out });
+          };
+          img.onerror = () => resolve({ name: file.name || "photo.jpg", sizeKb: Math.max(1, Math.round(file.size / 1024)), w: 0, h: 0, dataUrl });
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    el("photoInput").onchange = async () => {
+      const f = el("photoInput").files && el("photoInput").files[0]; if (!f) return;
+      pendingPhoto = await readPhotoFile(f);
+      el("draftThumb").src = pendingPhoto.dataUrl;
+      el("draftName").textContent = `${pendingPhoto.name} (${pendingPhoto.w}×${pendingPhoto.h}, ${pendingPhoto.sizeKb} КБ)`;
+      el("draftRow").classList.add("show");
+    };
+    el("clearDraft").onclick = () => { pendingPhoto = null; el("photoInput").value = ""; el("draftRow").classList.remove("show"); };
+
+    function tryMath(q) {
+      const clean = q.replace(/,/g, ".").replace(/[^0-9+\-*/().%\s]/g, "");
+      if (!/[0-9]/.test(clean) || !/[+\-*/%]/.test(clean)) return null;
+      try { const val = Function('"use strict";return (' + clean + ')')(); if (typeof val === "number" && Number.isFinite(val)) return String(val); } catch (_) {}
+      return null;
+    }
+
+    async function searchWiki(query, lang = "ru") {
+      try {
+        const sRes = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&utf8=&format=json&origin=*&srlimit=1`);
+        if (!sRes.ok) return null;
+        const hit = (await sRes.json())?.query?.search?.[0];
+        if (!hit) return null;
+        const sumRes = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title)}`);
+        if (!sumRes.ok) return null;
+        const sum = await sumRes.json();
+        if (sum?.extract) return { title: sum.title, extract: sum.extract, source: `${lang}.wikipedia.org` };
+      } catch (_) {}
+      return null;
+    }
+
+    async function searchDDG(query) {
+      try {
+        const res = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data?.AbstractText) return { title: data.Heading || query, extract: data.AbstractText, source: "DuckDuckGo" };
+      } catch (_) {}
+      return null;
+    }
+
+    function applyStyle(text, emotion) {
+      if (store.ai.style === "short") return text.split(/(?<=[.!?])\s+/)[0] || text;
+      if (store.ai.style === "meme" && emotion === "happy") return text + " (6.7 момент)";
+      return text;
+    }
+
+    async function generateReply(raw, photo, curChat) {
+      const q = raw.toLowerCase().trim();
+      const prevUser = curChat.messages.slice().reverse().find(m => m.who === "user" && m.text)?.text || "";
+
+      if (photo && !raw) {
+        curChat.rudeStreak = 0;
+        return { emotion: "smart", text: `Вижу фото «${photo.name}» (${photo.w}×${photo.h}). Опиши, что нужно найти или обсудить.`, verified: false, query: photo.name };
+      }
+
+      const rudePattern = /(дур|идиот|туп|лох|кринж|урод|дебил|бесишь|отвали|пош[её]л|нах|бл[яи]|сук|ху[йея]|пизд)/i;
+      if (rudePattern.test(q)) {
+        curChat.lastTopic = "rude";
+        curChat.rudeStreak = (curChat.rudeStreak || 0) + 1;
+        const replies = [
+          "Ну ты чего сразу с наезда?",
+          "Эй, полегче, я же нормально общаюсь.",
+          "Ок, выдохни. Чего реально хотел-то?",
+          "И тебе привет, называется."
+        ];
+        const idx = curChat.rudeStreak > replies.length ? replies.length - 1 : curChat.rudeStreak - 1;
+        const text = curChat.rudeStreak > replies.length
+          ? "Слушай, по кругу одно и то же — неинтересно. Напиши по делу."
+          : replies[idx];
+        return { emotion: "scared", text: applyStyle(text, "scared"), verified: false, query: "" };
+      }
+      curChat.rudeStreak = 0;
+
+      if (/кто.*создал|создател|fb\s*ai|f\.?ai/.test(q)) { curChat.lastTopic = "creators"; return { emotion: "smart", text: applyStyle("Facebook создали Марк Цукерберг, Эдуардо Саверин, Дастин Московиц, Крис Хьюз и Эндрю Макколум. А интерфейс FB AI создали Help и Gemini.", "smart"), verified: true, query: "Facebook founders" }; }
+      if (/6[.,]?7|\b67\b/.test(q)) { curChat.lastTopic = "67"; return { emotion: "happy", text: applyStyle("6.7 — мем сильнее округления.", "happy"), verified: true, query: "67 meme" }; }
+      if (/ютуб|youtube|шортс|shorts/.test(q)) { curChat.lastTopic = "youtube"; return { emotion: "sad", text: applyStyle("Ой, только не вспоминай красный ящик с бесконечной рекламой.", "sad"), verified: false, query: "YouTube" }; }
+      if (/^(привет|хай|ку|hello|hi)[!.?]*$/i.test(q)) { curChat.lastTopic = "greeting"; return { emotion: "smile", text: applyStyle(`Привет, я FB AI. О чём поговорим, ${activeAccount().name}?`, "smile"), verified: true, query: "Facebook" }; }
+
+      const mathRes = tryMath(q);
+      if (mathRes !== null) return { emotion: "smart", text: applyStyle(`Посчитала: ${raw} = ${mathRes}`, "smart"), verified: true, query: raw };
+
+      const followUp = /^(а подробнее|почему|зачем|и что|ещё|расскажи больше)[!.?]*$/i.test(q);
+      const searchQuery = followUp && curChat.lastTopic ? curChat.lastTopic : raw;
+
+      if (store.ai.search) {
+        const wiki = await searchWiki(searchQuery, "ru") || await searchWiki(searchQuery, "en") || await searchDDG(searchQuery);
+        if (wiki) {
+          curChat.lastTopic = wiki.title;
+          const lead = followUp ? `Продолжая тему «${wiki.title}»: ` : "";
+          return { emotion: "smart", text: applyStyle(`${lead}${wiki.extract} (${wiki.source})`, "smart"), verified: true, query: searchQuery };
+        }
+      }
+      const ctxHint = prevUser && prevUser !== raw ? ` (в контексте прошлого вопроса «${prevUser.slice(0, 40)}»)` : "";
+      return { emotion: "think", text: applyStyle(`По запросу «${raw}»${ctxHint} я не нашла точной сводки в открытых источниках. Можешь уточнить формулировку или открыть Google.`, "think"), verified: false, query: raw };
+    }
+
+    function speak(text) {
+      if (!store.ai.voice || !("speechSynthesis" in window)) return;
+      try { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "ru-RU"; window.speechSynthesis.speak(u); } catch (_) {}
+    }
+
+    el("checkBtn").onclick = () => {
+      const q = el("input").value.trim() || activeChat().lastTopic || (activeChat().messages.slice().reverse().find(m => m.who === "user")?.text) || "FB AI";
+      window.open("https://www.google.com/search?q=" + encodeURIComponent(q), "_blank", "noopener");
+    };
+
+    el("form").onsubmit = async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const text = el("input").value.trim(), photo = pendingPhoto;
+      if (!text && !photo) return;
+      busy = true;
+      const cur = activeChat();
+      cur.messages.push({ who: "user", text: text || `Фото: ${photo.name}`, photo: photo ? photo.dataUrl : null, photoName: photo ? photo.name : null });
+      if (cur.title === "Новый чат") cur.title = (text || photo.name).slice(0, 24);
+      el("input").value = ""; pendingPhoto = null; el("photoInput").value = ""; el("draftRow").classList.remove("show");
+      saveStore(); renderDrawer(); renderMessages(); applyEmotion("think");
+      const ans = await generateReply(text, photo, cur);
+      cur.messages.push({ who: "bot", text: ans.text, verified: ans.verified, query: ans.query });
+      cur.emotion = ans.emotion;
+      saveStore(); renderDrawer(); renderMessages(); speak(ans.text);
+      busy = false;
+    };
+
+    renderDrawer();
+    renderMessages();
+  </script>
+</body>
+</html>
